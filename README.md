@@ -158,6 +158,8 @@ python work\build_release.py                    # 便携 Python 目录版（兜�
 - 安装器不需要管理员，只有 exe 启动时才弹一次 UAC；
 - 构建脚本只清理 `release/_build`，不会动用户已有的 `outputs` / `logs`；
 - 打包后会自动跑一次 `领地战考勤.exe --self-test`（含真实 OCR 推理）才继续出包。
+- 图标在 `work/app.ico`（256/128/64/48/32/16 多尺寸），由 `work/_make_icon_club.py`
+  从一张徽章图自动裁圆、去背景后生成；换图标重跑这个脚本即可。
 
 依赖 Inno Setup 6：`winget install JRSoftware.InnoSetup`，脚本在 `work/installer.iss`。
 

@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QDate, QObject, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QColor, QFont, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -1335,6 +1335,9 @@ def main() -> None:
     app = QApplication.instance() or QApplication([])
     font = QFont("Microsoft YaHei UI", 10)
     app.setFont(font)
+    icon_path = APP_DIR / "app.ico"
+    if icon_path.exists():
+        app.setWindowIcon(QIcon(str(icon_path)))
     window = Wizard()
     window.show()
     raise SystemExit(app.exec())

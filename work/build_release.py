@@ -119,6 +119,7 @@ def main() -> int:
     assets = ROOT / "work" / "release_assets"
     for name in ("启动工具.bat", "诊断.bat", "使用说明.html", "版本.txt"):
         shutil.copy2(assets / name, pkg / name)
+    shutil.copy2(ROOT / "work" / "app.ico", pkg / "app.ico")
     for name in ("outputs", "logs"):
         (pkg / name).mkdir(exist_ok=True)
     reports = sorted((ROOT / "outputs").glob("领地战成员对比_*.xlsx"), key=lambda p: p.stat().st_mtime)

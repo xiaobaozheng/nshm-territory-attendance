@@ -216,6 +216,7 @@ def prune(app_dir: Path) -> None:
 def add_assets(app_dir: Path) -> None:
     assets = ROOT / "work" / "release_assets"
     shutil.copy2(assets / "使用说明.html", app_dir / "使用说明.html")
+    shutil.copy2(ICON, app_dir / "app.ico")
     (app_dir / "版本.txt").write_text(
         "逆水寒 · 领地战考勤助手\n"
         "版本: v1.0\n"
