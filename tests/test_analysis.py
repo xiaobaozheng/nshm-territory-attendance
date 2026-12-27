@@ -52,3 +52,32 @@ def test_alias_matching():
         roster_complete=True,
     )
     assert result.compared[0].status == "已参战"
+
+
+def test_low_confidence_absent_can_be_confirmed():
+    """名单姓名置信度偏低、三榜又没出现时先判待核对；勾选“姓名无误”后应判缺勤。"""
+    member = Member(name="冬隅", school="潮光", power=180000)
+    member.confidence = 0.90  # 明显低于名单整体水平，会被标成“置信度偏低”
+    steady = Member(name="忘忧啊", school="九灵", power=200000)
+    steady.confidence = 0.99
+    members = [member, steady]
+    war_rows = [WarRow(name="忘忧啊", club="示例俱乐部", kill=10)]
+
+    result = build_analysis(
+        members,
+        war_rows,
+        battle_complete=True,
+        roster_complete=True,
+    )
+    item = next(entry for entry in result.compared if entry.member.name == "冬隅")
+    assert item.attendance == "待核对"
+
+    member.raw["attendance_confirmed"] = True
+    result = build_analysis(
+        members,
+        war_rows,
+        battle_complete=True,
+        roster_complete=True,
+    )
+    item = next(entry for entry in result.compared if entry.member.name == "冬隅")
+    assert item.attendance == "缺勤"

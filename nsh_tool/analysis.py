@@ -140,8 +140,8 @@ def confidence_cutoff(members: list[Member]) -> float:
 
 
 def is_low_confidence(member: Member, cutoff: float = 0.99) -> bool:
-    if member.raw.get("manual_edit"):
-        # 人工核对页改过的姓名视为已确认。
+    if member.raw.get("manual_edit") or member.raw.get("attendance_confirmed"):
+        # 人工核对页改过姓名，或在第 5 步勾选“姓名无误”，都视为已确认。
         return False
     cell = (member.raw.get("cell_confidence") or {}).get("name")
     if isinstance(cell, (int, float)):

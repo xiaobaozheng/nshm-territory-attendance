@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from .live_pipeline import LiveBuildResult, run_live_build
 from .normalize import display_name, match_key, normalize_school, parse_int
+from .taskbar import TaskbarProgress
 from .screen_scanner import (
     MODE_LABELS,
     BattleScan,
@@ -175,6 +176,11 @@ QPushButton#Primary {
 QPushButton#Primary:hover {
     background: #ad7836;
 }
+QPushButton#Primary:disabled {
+    background: #c9b49a;
+    color: #f6efe4;
+    border-color: #b9a184;
+}
 QPushButton#Danger {
     background: #8e3b2c;
     color: #fff5ef;
@@ -312,10 +318,13 @@ class Wizard(QMainWindow):
         self.battle_scan: BattleScan | None = None
         self.build_result: LiveBuildResult | None = None
         self.review_names: list[str | None] = []
+        self.review_meta: list[tuple[str, str]] = []
         self.user_aliases: dict[str, str] = {}
         self.stop_event = threading.Event()
         self.thread: QThread | None = None
         self.worker: QObject | None = None
+        self.taskbar = TaskbarProgress()
+        self._base_title = "逆水寒 · 领地战考勤助手"
         self.step_labels: list[QLabel] = []
         self._cleanup_old_frames()
         self._build_ui()
@@ -755,6 +764,28 @@ class Wizard(QMainWindow):
         except Exception:
             pass
 
+    def _begin_scan(self, label: str) -> None:
+        """抓取开始：任务栏进度条 + 最小化自己。
+
+        抓取时工具必须让位给游戏窗口（否则截到的是工具自己），
+        但窗口一躲起来用户就以为“点了没反应”，所以用任务栏进度和标题说明状态。
+        """
+        try:
+            self.setWindowTitle(f"{self._base_title} — {label}（按 F8 停止）")
+            self.taskbar.indeterminate(int(self.winId()))
+            QApplication.beep()
+            self.showMinimized()
+        except Exception:
+            pass
+
+    def _end_scan(self) -> None:
+        try:
+            self.taskbar.clear(int(self.winId()))
+            self.setWindowTitle(self._base_title)
+            self.showNormal()
+        except Exception:
+            pass
+
     def _detect_window(self) -> None:
         try:
             window = find_game_window()
@@ -790,6 +821,12 @@ class Wizard(QMainWindow):
 
     def _confirm_and_scan_members(self) -> None:
         if self._scan_running():
+            QMessageBox.information(
+                self,
+                "正在抓取",
+                "上一轮抓取还没结束（任务栏上有进度条）。\n"
+                "请等它跑完，或按 F8 停止后再试。",
+            )
             return
         if not self._confirm(
             "开始抓取成员名单",
@@ -817,12 +854,14 @@ class Wizard(QMainWindow):
         worker.message.connect(self._append_member_log)
         worker.done.connect(self._member_done)
         worker.failed.connect(self._scan_failed)
+        self._begin_scan("正在抓取成员名单")
         self._start_worker(worker)
 
     def _member_done(self, scan: MemberScan) -> None:
         self.member_scan = scan
         self.start_member_button.setEnabled(True)
         self.detect_button.setEnabled(True)
+        self._end_scan()
         self._bring_to_front()
         declared = scan.declared_total
         text = (
@@ -1009,7 +1048,20 @@ class Wizard(QMainWindow):
         self._set_step(0)
 
     def _confirm_and_scan_battle(self) -> None:
-        if self._scan_running() or not self.member_scan:
+        if self._scan_running():
+            QMessageBox.information(
+                self,
+                "正在抓取",
+                "上一轮抓取还没结束（任务栏上有进度条）。\n"
+                "请等它跑完，或按 F8 停止后再试。",
+            )
+            return
+        if not self.member_scan:
+            QMessageBox.warning(
+                self,
+                "还没有成员名单",
+                "请先回到第 1 步抓取成员名单，再来抓三组榜单。",
+            )
             return
         if not self._confirm(
             "开始抓取三组榜单",
@@ -1017,6 +1069,7 @@ class Wizard(QMainWindow):
             "三组榜单通常需要 3–7 分钟。\n"
             "工具会自动切换战略 / 输出 / 治疗并滚动到底。\n"
             "开始后不要移动鼠标或按键；按 F8 可紧急停止。\n\n"
+            "开始后本窗口会自动最小化，任务栏上有进度条；抓完会自动弹回来。\n\n"
             "现在开始吗？",
         ):
             return
@@ -1041,12 +1094,14 @@ class Wizard(QMainWindow):
         worker.message.connect(self._append_battle_log)
         worker.done.connect(self._battle_done)
         worker.failed.connect(self._scan_failed)
+        self._begin_scan("正在抓取三组榜单")
         self._start_worker(worker)
 
     def _battle_done(self, scan: BattleScan, result: LiveBuildResult) -> None:
         self.battle_scan = scan
         self.build_result = result
         self.start_battle_button.setEnabled(True)
+        self._end_scan()
         for mode, label in (("strategy", "战略"), ("output", "输出"), ("healing", "治疗")):
             count = scan.mode_counts.get(mode, 0)
             if scan.mode_failed.get(mode):
@@ -1070,6 +1125,7 @@ class Wizard(QMainWindow):
         self.start_member_button.setEnabled(True)
         self.start_battle_button.setEnabled(bool(self.member_scan))
         self.detect_button.setEnabled(True)
+        self._end_scan()
         self._bring_to_front()
         self._append_member_log(f"[停止/错误] {message}")
         self._append_battle_log(f"[停止/错误] {message}")
@@ -1186,22 +1242,41 @@ class Wizard(QMainWindow):
         self.review_table.setRowCount(len(rows))
         self.review_table.clearSpans()
         self.review_names: list[str | None] = []
+        self.review_meta = []
         member_names = [member.name for member in analysis.members]
         for index, (kind, name, reason, suggested) in enumerate(rows):
             for column, value in enumerate((kind, name, reason)):
                 cell = QTableWidgetItem(value)
                 cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 self.review_table.setItem(index, column, cell)
-            combo = QComboBox()
-            combo.addItem("（保持待核对）", None)
-            for member_name in member_names:
-                combo.addItem(member_name, member_name)
+            self.review_meta.append((kind, name))
             if kind == "名单成员":
-                combo.setEnabled(False)
-                combo.setToolTip("成员页姓名可能识别错误，请重新抓取成员名单。")
+                # 这一行是名单里的人、三榜都没出现；名字对不对只有你知道，
+                # 所以给一个“姓名无误”的勾选，勾了按缺勤算；名字错了回第 2 步改。
+                check = QCheckBox("姓名无误，按缺勤算")
+                check.setChecked(bool(
+                    next(
+                        (
+                            member.raw.get("attendance_confirmed")
+                            for member in analysis.members
+                            if member.name == name
+                        ),
+                        False,
+                    )
+                ))
+                check.setToolTip(
+                    "勾选表示：这个名字识别正确，他确实没参加本次领地战，判定为缺勤。\n"
+                    "如果名字识别错了，请点“返回成员核对”在第 2 步直接改。"
+                )
+                self.review_table.setCellWidget(index, 3, check)
                 self.review_names.append(None)
             else:
+                combo = QComboBox()
+                combo.addItem("（保持待核对）", None)
+                for member_name in member_names:
+                    combo.addItem(member_name, member_name)
                 self.review_names.append(name)
+                self.review_table.setCellWidget(index, 3, combo)
             if suggested:
                 # 不预选：预选会在“什么都不改、直接重新生成”时把模糊匹配升格成出勤。
                 reason_cell = self.review_table.item(index, 2)
@@ -1209,7 +1284,6 @@ class Wizard(QMainWindow):
                     reason_cell.setText(
                         f"{reason}（建议：{suggested}，确认是同一人后请在下拉框手动选择）"
                     )
-            self.review_table.setCellWidget(index, 3, combo)
         if not rows:
             self.review_table.setRowCount(1)
             self.review_table.setSpan(0, 0, 1, 4)
@@ -1233,6 +1307,7 @@ class Wizard(QMainWindow):
                 # 改回“保持待核对”时要能撤销之前建立的指派。
                 aliases.pop(name, None)
         self.user_aliases = dict(aliases)
+        confirmed = self._collect_confirmed()
         if self.battle_complete_override.isChecked() and self.battle_scan:
             failed = battle_override_blockers(self.battle_scan)
             if failed:
@@ -1263,14 +1338,31 @@ class Wizard(QMainWindow):
             return
         self.build_result = result
         self._populate_result()
-        if not aliases:
+        if not aliases and not confirmed:
             QMessageBox.information(
                 self, "已重新生成", "没有选择新的指派，报表已按当前数据重新生成。"
             )
         else:
             QMessageBox.information(
-                self, "已应用修正", f"已建立 {len(aliases)} 条姓名指派，报表已更新。"
+                self,
+                "已应用修正",
+                f"已建立 {len(aliases)} 条姓名指派，确认 {len(confirmed)} 条名单姓名，报表已更新。",
             )
+
+    def _collect_confirmed(self) -> set[str]:
+        """把第 5 步“姓名无误”的勾选写回成员，返回确认过的姓名集合。"""
+        if not self.member_scan:
+            return set()
+        confirmed: set[str] = set()
+        for index, (kind, name) in enumerate(getattr(self, "review_meta", [])):
+            if kind != "名单成员":
+                continue
+            widget = self.review_table.cellWidget(index, 3)
+            if isinstance(widget, QCheckBox) and widget.isChecked():
+                confirmed.add(name)
+        for member in self.member_scan.members:
+            member.raw["attendance_confirmed"] = member.name in confirmed
+        return confirmed
 
     def _output_excel_path(self) -> Path:
         directory = Path(self.output_edit.text().strip() or APP_DIR / "outputs")
