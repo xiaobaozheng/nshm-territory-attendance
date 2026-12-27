@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>逆水寒 · 领地战考勤助手 使用说明</title>
+<style>
+  body { font-family: "Microsoft YaHei", "PingFang SC", sans-serif; max-width: 900px; margin: 32px auto; padding: 0 20px; line-height: 1.75; color: #222; }
+  h1 { font-size: 26px; border-bottom: 2px solid #c8a15a; padding-bottom: 10px; }
+  h2 { font-size: 19px; margin-top: 34px; color: #6b4b18; }
+  code, .k { background: #f4f1ea; padding: 1px 5px; border-radius: 3px; font-family: Consolas, monospace; }
+  .tip { background: #fff8e6; border-left: 4px solid #e0a800; padding: 10px 14px; margin: 14px 0; }
+  .warn { background: #fdecea; border-left: 4px solid #d9534f; padding: 10px 14px; margin: 14px 0; }
+  ol, ul { padding-left: 22px; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  th, td { border: 1px solid #ddd; padding: 7px 10px; text-align: left; font-size: 14px; }
+  th { background: #f6f2ea; }
+  .small { color: #777; font-size: 13px; }
+</style>
+</head>
+<body>
+<h1>逆水寒 · 领地战考勤助手 <span class="small">v1.0</span></h1>
+
+<h2>一、这是什么</h2>
+<p>读取俱乐部「成员管理」名单和「俱乐部数据详情」的三组战报（战略 / 输出 / 治疗），自动判定谁打了本周领地战、谁没打，并导出 Excel 报表。</p>
+<p>全程在本机运行：截图、识别、导出都在你自己的电脑上，不上传任何数据。</p>
+
+<h2>二、运行前准备</h2>
+<ul>
+  <li>Windows 10 / 11，64 位。<b>不需要安装 Python，也不需要联网。</b></li>
+  <li>游戏客户端必须是<b>管理员权限运行</b>（本工具也一样，双击会弹 UAC，点“是”）。</li>
+  <li>启动方式：<b>安装版</b>双击桌面「逆水寒·领地战考勤助手」；<b>便携版</b>双击目录里的 <code>启动工具.bat</code>。两种都会自己请求管理员权限，并找到游戏窗口切到前台。</li>
+  <li>抓取过程中<b>不要动鼠标和键盘</b>，也不要切窗口。想中途停止按 <code>F8</code>。</li>
+</ul>
+<div class="warn">如果 Windows 弹出“Windows 已保护你的电脑”，点<b>更多信息 → 仍要运行</b>。工具没有购买数字签名，属于正常提示。</div>
+
+<h2>二·补 安装与卸载（安装版）</h2>
+<ul>
+  <li>安装包 <code>领地战考勤_v1.0_安装包.exe</code> <b>不需要管理员</b>，默认装到当前用户的
+    <code>%LOCALAPPDATA%\Programs\领地战考勤</code>，不会写系统目录、不改注册表以外的东西。</li>
+  <li>只有程序<b>启动时</b>才会请求管理员权限（因为游戏是管理员进程）。</li>
+  <li>卸载：开始菜单 →「逆水寒领地战考勤」→「卸载」，或 设置 → 应用 → 已安装的应用。
+    卸载<b>不会删除</b> <code>outputs</code> 里的历史报表。</li>
+  <li>换电脑/重装：把整个 <code>outputs</code> 目录拷走即可，报表是普通 xlsx。</li>
+</ul>
+
+<h2>三、五步流程</h2>
+<ol>
+  <li><b>抓成员名单</b>：先把游戏停在「我的俱乐部 → 成员管理 → 成员信息」，列表回到最顶上，“仅显示在线成员”不要勾。点开始，工具会逐屏往下翻，用页脚 <code>成员：14/90/90</code> 里的 90 校验人数。</li>
+  <li><b>核对名单</b>：界面会显示抓到的 90 人，低置信度的名字高亮，可直接双击改。确认无误后进下一步。</li>
+  <li><b>切页面</b>：你手动打开「俱乐部数据详情」，选到“战略”，列表回到最上面。工具不会替你点导航按钮，避免点错把界面点走。</li>
+  <li><b>抓三榜</b>：工具自动切换 战略 / 输出 / 治疗，每次先回顶再翻到底，判定“到底”看右侧滚动条滑块。</li>
+  <li><b>导出</b>：默认导出到 <code>outputs</code> 目录，Excel 里包含总览、成员对比、出勤排名、缺勤名单等 9 个表。</li>
+</ol>
+<div class="tip">耗时参考（90 人 / 69 条战报）：成员名单约 1.5 分钟，三榜合计约 4~5 分钟。名单一天抓一次就够，战报可以反复重抓。</div>
+
+<h2>四、报表怎么看</h2>
+<table>
+  <tr><th>工作表</th><th>内容</th></tr>
+  <tr><td>总览</td><td>人数、出勤率、团队合计、数据完整性结论</td></tr>
+  <tr><td>成员对比</td><td>每人一行：职业、战力、加入时间、上次在线、出勤判定、三榜排名与数据</td></tr>
+  <tr><td>出勤排名</td><td>只列出勤成员，按综合评分从高到低</td></tr>
+  <tr><td>缺勤名单</td><td>三榜都没出现的人，含游戏里的名单序号，方便点名</td></tr>
+  <tr><td>待确认名单</td><td>姓名模糊、重名、战报里多出来的人</td></tr>
+  <tr><td>战报明细</td><td>三榜原始数据，可回溯</td></tr>
+  <tr><td>职业分析 / 数据质量 / 使用说明</td><td>按职业汇总、OCR 复核清单、口径说明</td></tr>
+</table>
+<p class="small">判定口径：三榜任一命中 = 已出勤；三榜完整且名单完整、三榜都未命中 = 缺勤；模糊匹配或数据不完整 = 待核对（不计入缺勤）。</p>
+
+<h2>五、常见问题</h2>
+<p><b>1. 双击没反应 / 提示没有权限</b><br>游戏是管理员运行的，工具也必须提权。安装版双击图标后请在 UAC 弹窗点“是”；便携版右键 <code>启动工具.bat</code> → 以管理员身份运行。若点了“否”，程序会提示“需要管理员权限”并退出。</p>
+<p><b>2. 点了没反应，鼠标不动</b><br>同上，是权限问题（Windows 会静默丢弃低权限进程的模拟输入）。</p>
+<p><b>3. 提示“当前不在成员管理页”</b><br>工具只识别页面、不替你点按钮。手动切到「成员管理 → 成员信息」再点开始。</p>
+<p><b>4. 抓到的名单人数不对</b><br>检查“仅显示在线成员”是否被勾选、列表是否被弹窗挡住；工具会以页脚总人数校验，抓不全不会下缺勤结论。</p>
+<p><b>5. 换分辨率能用吗</b><br>界面元素按 OCR 文字定位、滚动按实测行高换算，理论上自适应；目前实测过 2560×1440、100% 缩放。其它分辨率请先跑一次成员名单确认。</p>
+<p><b>6. 抓一半想停</b><br>按 <code>F8</code>，已抓到的数据仍然保留。</p>
+
+<h2>六、出问题怎么反馈</h2>
+<ol>
+  <li>双击 <code>诊断.bat</code>，会生成 <code>诊断报告.txt</code>（系统版本、分辨率、DPI、游戏进程、依赖自检）。</li>
+  <li>把 <code>诊断报告.txt</code> + 出错时的界面截图一起发回。</li>
+  <li>需要更深排查时，把 <code>logs</code> 目录一起打包（里面有抓取时的截图）。</li>
+</ol>
+
+<h2>七、目录说明</h2>
+<table>
+  <tr><th>路径</th><th>用途</th></tr>
+  <tr><td>领地战考勤.exe</td><td>主入口（安装版由桌面图标启动），自动提权</td></tr>
+  <tr><td>启动工具.bat</td><td>仅便携版有，作用同上</td></tr>
+  <tr><td>诊断.bat</td><td>生成诊断报告</td></tr>
+  <tr><td>_internal\</td><td>安装版的内置 Python、依赖和 OCR 模型（不要删、不要改名）</td></tr>
+  <tr><td>python\</td><td>便携版的内置 Python 与依赖（不要删、不要改名）</td></tr>
+  <tr><td>nsh_tool\</td><td>便携版的程序代码</td></tr>
+  <tr><td>data\</td><td>OCR 校正表、姓名别名模板，可用 Excel 编辑</td></tr>
+  <tr><td>outputs\</td><td>导出的 Excel / CSV</td></tr>
+  <tr><td>示例报表.xlsx</td><td>一份真实产出的样例</td></tr>
+</table>
+
+<p class="small">版本 v1.0 · 2026-12-27 · 本工具与游戏官方无关，仅做本地截图识别。</p>
+</body>
+</html>

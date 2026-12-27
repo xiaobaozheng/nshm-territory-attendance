@@ -1,0 +1,13 @@
+* text=auto
+
+# Windows 批处理必须是 CRLF，且是 ANSI/GBK 编码，别让 git 改行尾
+*.bat text eol=crlf
+
+*.ico binary
+*.png binary
+*.onnx binary
+
+*.py text eol=crlf
+*.md text eol=crlf
+*.iss text eol=crlf
+*.ps1 text eol=crlf

@@ -1,0 +1,49 @@
+# ---- 运行产物 ----
+outputs/
+logs/
+*.xlsx
+*.xls
+
+# ---- 抓取数据、调试脚本、日志（含真实角色名/截图，不进仓库）----
+# work/ 用白名单：只保留打包/验证用的脚本，其余一律忽略
+work/*
+!work/build_release.py
+!work/build_release_b.py
+!work/frozen_entry.py
+!work/installer.iss
+!work/app.ico
+!work/ChineseSimplified.isl
+!work/_shot_ui.py
+!work/_verify_installer.ps1
+!work/_smoke_gui_b.ps1
+!work/live_member_scan.py
+!work/live_battle_scan.py
+!work/release_assets/
+
+# 含真实角色名的示例校正表
+data/示例截图校正.csv
+data/示例姓名别名.csv
+
+# ---- 发行包 ----
+release/
+dist/
+build/
+*.spec
+work/version_info.txt
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
