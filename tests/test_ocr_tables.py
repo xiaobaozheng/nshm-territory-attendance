@@ -38,3 +38,35 @@ def test_repair_rank_sequences_fixes_confirmed_misread():
 def test_repair_rank_sequences_keeps_ties():
     rows = [{"rank": 5}, {"rank": 6}, {"rank": 6}]
     assert _repair_rank_sequences(rows) == 0
+
+
+def test_run_ocr_reuses_cached_tokens(tmp_path, monkeypatch):
+    """同一张图（滚到底后的重复帧）第二次直接读缓存，不再跑模型。"""
+    from PIL import Image
+
+    from nsh_tool import ocr_tables
+
+    image = tmp_path / "frame_001.png"
+    Image.new("RGB", (8, 8), "white").save(image)
+    calls: list[int] = []
+
+    class _Output:
+        boxes = [[[0, 0], [10, 0], [10, 10], [0, 10]]]
+        txts = ["测试"]
+        scores = [0.99]
+
+    class _Engine:
+        def __call__(self, pixels):
+            calls.append(1)
+            return _Output()
+
+    monkeypatch.setattr(ocr_tables, "get_v6_engine", lambda: _Engine())
+    monkeypatch.setattr(ocr_tables, "OCR_CACHE_HITS", 0)
+    cache = tmp_path / "cache"
+
+    first = ocr_tables.run_ocr(image, cache)
+    second = ocr_tables.run_ocr(image, cache)
+
+    assert len(calls) == 1
+    assert [token.text for token in first] == [token.text for token in second]
+    assert ocr_tables.OCR_CACHE_HITS == 1

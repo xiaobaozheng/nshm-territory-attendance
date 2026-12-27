@@ -348,16 +348,24 @@ class Wizard(QMainWindow):
         self.setCentralWidget(root)
 
     def _cleanup_old_frames(self) -> None:
-        root = APP_DIR / "work" / "scan_frames"
-        if not root.exists():
-            return
         cutoff = time.time() - 7 * 24 * 3600
-        for child in root.iterdir():
-            try:
-                if child.is_dir() and child.stat().st_mtime < cutoff:
-                    shutil.rmtree(child, ignore_errors=True)
-            except OSError:
-                continue
+        root = APP_DIR / "work" / "scan_frames"
+        if root.exists():
+            for child in root.iterdir():
+                try:
+                    if child.is_dir() and child.stat().st_mtime < cutoff:
+                        shutil.rmtree(child, ignore_errors=True)
+                except OSError:
+                    continue
+        # OCR 缓存（同屏重复帧复用）也按 7 天清，别让它无限长。
+        cache = APP_DIR / "work" / "ocr_cache"
+        if cache.exists():
+            for entry in cache.iterdir():
+                try:
+                    if entry.is_file() and entry.stat().st_mtime < cutoff:
+                        entry.unlink()
+                except OSError:
+                    continue
 
     def _build_sidebar(self) -> QWidget:
         sidebar = QFrame()

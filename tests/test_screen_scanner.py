@@ -1,9 +1,13 @@
 import pytest
 
+from pathlib import Path
+
 from nsh_tool.models import Member, ParsedTable
 from nsh_tool.screen_scanner import (
     BattleScan,
+    CapturedFrame,
     LiveScanner,
+    ScreenSession,
     _record_field_votes,
     _resolve_field_votes,
     _fixed_panel_y,
@@ -187,3 +191,37 @@ def test_field_votes_flag_tie_for_review():
     # 打平时保留先读到的值，但要留下冲突标记让人工核对。
     assert target.power == 199528
     assert target.raw["field_conflicts"] == ["power"]
+
+
+def test_capture_reuses_frame_when_screen_is_the_same():
+    """滚到底后连拍的同一屏：复用上一帧，不再落盘、不再 OCR。"""
+    session = object.__new__(ScreenSession)
+    session._last_thumb = None
+    session._last_frame = None
+    session.reused_frames = 0
+    frame = CapturedFrame(
+        image=None, source=Path("frame_001.png"), origin_x=0, origin_y=0
+    )
+    same = np.full((36, 64), 128, dtype=np.int16)
+    assert session._reusable_frame(same) is None
+
+    session._last_thumb = same
+    session._last_frame = frame
+    # 只差一点点（鼠标光标、界面动画）仍算同一屏
+    noisy = same.copy()
+    noisy[0:2, 0:4] = 200
+    assert session._reusable_frame(noisy) is frame
+    assert session.reused_frames == 1
+    # 真翻页了就不能复用
+    moved = same.copy()
+    moved[10:20, :] = 0
+    assert session._reusable_frame(moved) is None
+
+
+def test_screen_thumb_is_small_and_stable():
+    from PIL import Image
+
+    thumb = ScreenSession._screen_thumb(Image.new("RGB", (2560, 1440), "white"))
+    assert thumb.shape == (36, 64)
+
+import numpy as np

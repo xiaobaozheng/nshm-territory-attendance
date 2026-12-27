@@ -138,6 +138,8 @@ _V6_ENGINE = None
 # 诊断用：记录上一次识别实际用的是哪套引擎，以及 v6 为什么没跑成。
 LAST_ENGINE = "未开始"
 LAST_V6_ERROR = ""
+# 命中磁盘缓存（同一张图识别过）的次数，用来量化“同屏重复帧”省下的时间。
+OCR_CACHE_HITS = 0
 
 
 def get_ocr_engine():
@@ -170,10 +172,11 @@ def _source_label(path: Path) -> str:
 
 
 def run_ocr(image: Path, cache_dir: Path | None = None) -> list[OcrToken]:
-    global LAST_ENGINE, LAST_V6_ERROR
+    global LAST_ENGINE, LAST_V6_ERROR, OCR_CACHE_HITS
     image = image.resolve()
     cache = _cache_path(image, cache_dir)
     if cache and cache.exists():
+        OCR_CACHE_HITS += 1
         data = json.loads(cache.read_text(encoding="utf-8"))
         return [OcrToken(**item) for item in data]
 
