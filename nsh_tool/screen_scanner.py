@@ -882,11 +882,14 @@ class LiveScanner:
                         inferred_keys.add(key)
                     else:
                         inferred_keys.discard(key)
-                    if key not in members_by_key:
-                        members_by_key[key] = member
+                    target = members_by_key.get(key)
+                    if target is None:
+                        target = members_by_key[key] = member
                     else:
-                        _merge_member(members_by_key[key], member)
-                    _record_seq_vote(members_by_key[key], row, member)
+                        _merge_member(target, member)
+                    _record_field_votes(target, member)
+                    _resolve_field_votes(target)
+                    _record_seq_vote(target, row, member)
             count = len(members_by_key)
             if declared_votes:
                 declared_total = Counter(declared_votes).most_common(1)[0][0]
@@ -1518,6 +1521,56 @@ def _merge_member(target: Member, source: Member) -> None:
     ):
         if is_missing(getattr(target, field)) and not is_missing(getattr(source, field)):
             setattr(target, field, getattr(source, field))
+
+
+# 一屏看到 10~11 人、每次滚 6 人，所以同一行通常会被相邻两帧各拍一次。
+# 这些字段按“多帧票数”取值，比先到先得更稳；单帧误读会被另一帧顶掉。
+_MEMBER_VOTE_FIELDS = (
+    "server",
+    "role",
+    "certified",
+    "level",
+    "school",
+    "power",
+    "joined_raw",
+    "joined_days",
+    "last_online",
+)
+
+# 只有这两列会进到报表结论里，票数打平时要提醒人工核对。
+_MEMBER_CONFLICT_FIELDS = ("school", "power")
+
+
+def _record_field_votes(target: Member, source: Member) -> None:
+    """给每个字段投一票，置信度只用来打破平票。"""
+    votes = target.raw.setdefault("field_votes", {})
+    for field in _MEMBER_VOTE_FIELDS:
+        value = getattr(source, field)
+        if is_missing(value):
+            continue
+        bucket = votes.setdefault(field, {})
+        entry = bucket.get(value) or [0, 0.0]
+        bucket[value] = [entry[0] + 1, max(entry[1], source.confidence or 0.0)]
+
+
+def _resolve_field_votes(target: Member) -> None:
+    """取票数最多的读数；票数相同时保留先读到的值，并把冲突记下来。"""
+    votes = target.raw.get("field_votes") or {}
+    conflicts: list[str] = []
+    for field, bucket in votes.items():
+        if not bucket:
+            continue
+        ranked = sorted(
+            bucket.items(), key=lambda item: (item[1][0], item[1][1]), reverse=True
+        )
+        setattr(target, field, ranked[0][0])
+        tied = len(ranked) > 1 and ranked[1][1][0] == ranked[0][1][0]
+        if tied and field in _MEMBER_CONFLICT_FIELDS:
+            conflicts.append(field)
+    if conflicts:
+        target.raw["field_conflicts"] = conflicts
+    else:
+        target.raw.pop("field_conflicts", None)
 
 
 def _record_seq_vote(target: Member, row: dict, member: Member) -> None:

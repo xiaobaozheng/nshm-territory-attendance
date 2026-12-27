@@ -74,22 +74,39 @@ def parse_days_ago(value: object) -> int | None:
     return int(match.group(1)) if match else None
 
 
+SCHOOLS = (
+    "素问",
+    "铁衣",
+    "神相",
+    "九灵",
+    "龙吟",
+    "血河",
+    "碎梦",
+    "玄机",
+    "沧澜",
+    "潮光",
+    "鸿音",
+)
+
+
 def normalize_school(value: object) -> str:
+    """把职业列归一到 11 个已知门派。
+
+    职业列紧挨着等级和认证图标，裁切框偶尔会把这些残字一起读进来
+    （“遵九灵”“永鸿音”“58 铁衣”）。整串匹配落不进白名单时，
+    只要文本里出现唯一一个门派名就按它归一，避免表里多出假职业。
+    """
     text = match_key(value)
-    aliases = {
-        "素问": "素问",
-        "铁衣": "铁衣",
-        "神相": "神相",
-        "九灵": "九灵",
-        "龙吟": "龙吟",
-        "血河": "血河",
-        "碎梦": "碎梦",
-        "玄机": "玄机",
-        "沧澜": "沧澜",
-        "潮光": "潮光",
-        "鸿音": "鸿音",
-    }
-    return aliases.get(text, clean_text(value))
+    if text in SCHOOLS:
+        return text
+    hits = [name for name in SCHOOLS if name in text]
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        # 多个候选说明裁切框把相邻列也读进来了；真正的职业永远是最后那两个
+        # 字（“遵九灵”“58 铁衣”），所以取位置最靠右的候选。
+        return max(hits, key=lambda name: (text.rfind(name), len(name)))
+    return clean_text(value)
 
 
 def is_online_text(value: object) -> bool:

@@ -1,9 +1,11 @@
 import pytest
 
-from nsh_tool.models import ParsedTable
+from nsh_tool.models import Member, ParsedTable
 from nsh_tool.screen_scanner import (
     BattleScan,
     LiveScanner,
+    _record_field_votes,
+    _resolve_field_votes,
     _fixed_panel_y,
     _frame_pairs,
     battle_override_blockers,
@@ -158,3 +160,30 @@ def test_fixed_panel_y_finds_repeated_bottom_row():
 def test_fixed_panel_y_needs_enough_frames():
     tables = [_table([], [{"text": "安多尼拉鸡", "y": 1100, "height": 20}])]
     assert _fixed_panel_y(tables) is None
+
+
+def _member(**kwargs) -> Member:
+    return Member(name="青橘", **kwargs)
+
+
+def test_field_votes_take_majority_reading():
+    # 同一行会被相邻两帧各拍一次，多帧一致的读数优先。
+    target = _member(power=199528, school="九灵")
+    _record_field_votes(target, _member(power=199528, school="九灵"))
+    _record_field_votes(target, _member(power=201706, school="鸿音"))
+    _record_field_votes(target, _member(power=201706, school="九灵"))
+    _record_field_votes(target, _member(power=201706, school="九灵"))
+    _resolve_field_votes(target)
+    assert target.power == 201706
+    assert target.school == "九灵"
+    assert "field_conflicts" not in target.raw
+
+
+def test_field_votes_flag_tie_for_review():
+    target = _member(power=199528, school="九灵")
+    _record_field_votes(target, _member(power=199528, school="九灵"))
+    _record_field_votes(target, _member(power=201706, school="九灵"))
+    _resolve_field_votes(target)
+    # 打平时保留先读到的值，但要留下冲突标记让人工核对。
+    assert target.power == 199528
+    assert target.raw["field_conflicts"] == ["power"]

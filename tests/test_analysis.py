@@ -81,3 +81,31 @@ def test_low_confidence_absent_can_be_confirmed():
     )
     item = next(entry for entry in result.compared if entry.member.name == "冬隅")
     assert item.attendance == "缺勤"
+
+
+def test_field_conflict_surfaces_as_review_note():
+    member = Member(name="青橘", school="九灵", power=201706)
+    member.raw["field_conflicts"] = ["power", "school"]
+    result = build_analysis(
+        [member],
+        [
+            WarRow(
+                name="青橘",
+                school="九灵",
+                club="示例俱乐部",
+                kill=1,
+                assist=1,
+                contribution=1,
+                damage=1,
+            )
+        ],
+        club="示例俱乐部",
+        week="示例周",
+        battle_complete=True,
+        roster_complete=True,
+    )
+    item = result.compared[0]
+    assert "多帧读数不一致（总战力、职业）" in item.ocr_note
+    # 冲突只做提示，不改变出勤结论。
+    assert item.attendance == "已出勤"
+    assert any(issue["问题"] == "成员截图多帧读数不一致" for issue in result.quality_issues)

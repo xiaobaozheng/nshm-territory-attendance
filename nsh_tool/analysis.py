@@ -118,6 +118,9 @@ def _grade(score: float | None) -> str:
 
 LOW_NAME_CONFIDENCE = 0.70
 
+# 成员页多帧投票打平时，字段名对应的中文列名。
+_CONFLICT_LABELS = {"school": "职业", "power": "总战力"}
+
 
 def name_confidence(member: Member) -> float | None:
     """姓名单元格的置信度比整行平均值可靠；没有单元格分数时退回整行分数。"""
@@ -357,6 +360,12 @@ def build_analysis(
         if war is not None and war.raw.get("imputed"):
             missing = "、".join(war.raw["imputed"])
             ocr_note = (ocr_note + "；" if ocr_note else "") + f"空缺字段按 0 处理：{missing}"
+        conflicts = member.raw.get("field_conflicts") or []
+        if conflicts:
+            labels = "、".join(_CONFLICT_LABELS.get(field, field) for field in conflicts)
+            ocr_note = (ocr_note + "；" if ocr_note else "") + (
+                f"成员截图多帧读数不一致（{labels}），建议核对"
+            )
         compared.append(
             ComparedMember(
                 member=member,
@@ -562,6 +571,19 @@ def build_analysis(
                         f"{item.member.name} 的姓名 OCR 置信度 "
                         f"{(name_confidence(item.member) or 0):.0%}，低于本次名单参考线 {cutoff:.0%}；"
                         "分数高时多半只是字距偏紧，在核对页扫一眼即可。"
+                    ),
+                }
+            )
+        conflicts = item.member.raw.get("field_conflicts") or []
+        if conflicts:
+            labels = "、".join(_CONFLICT_LABELS.get(field, field) for field in conflicts)
+            quality_issues.append(
+                {
+                    "级别": "中",
+                    "问题": "成员截图多帧读数不一致",
+                    "说明": (
+                        f"{item.member.name} 的{labels}在两次截图里读到的值不同，"
+                        "已取出现次数较多的那个；如需精确统计请回成员页核对。"
                     ),
                 }
             )
