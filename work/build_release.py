@@ -38,6 +38,16 @@ TRIM_PYSIDE_FILES = (
     "lupdate.exe", "lrelease.exe", "linguist.exe", "assistant.exe",
     "Qt6Quick*.pyd", "Qt6Qml*.pyd",
 )
+# 只在打包机上用得到，装进共享 venv 后别带进 D 版发行包（PyInstaller 一套约 30MB）。
+SKIP_SITE_PACKAGES = {
+    "__pycache__", "pip",
+    "PyInstaller", "pyinstaller", "altgraph", "pefile", "pywin32_ctypes",
+    "pyinstaller_hooks_contrib",
+}
+SKIP_SITE_PREFIXES = (
+    "pip-", "PyInstaller-", "pyinstaller-", "altgraph-", "pefile-",
+    "pywin32_ctypes-", "pyinstaller_hooks_contrib-",
+)
 
 
 def run(cmd: list[str], cwd: Path | None = None) -> None:
@@ -88,7 +98,11 @@ def main() -> int:
         "--progress-bar", "off", "-i", MIRROR, *PINS,
     ])
     site = venv / "Lib" / "site-packages"
-    copytree(site, py_dir / "Lib" / "site-packages", {"__pycache__", "pip", "pip-26.3.1.dist-info"})
+    skip = set(SKIP_SITE_PACKAGES)
+    for item in site.iterdir():
+        if item.name.startswith(SKIP_SITE_PREFIXES):
+            skip.add(item.name)
+    copytree(site, py_dir / "Lib" / "site-packages", skip)
 
     for pattern in TRIM_FILES:
         for f in (py_dir / "Lib" / "site-packages").glob(pattern):
@@ -114,7 +128,15 @@ def main() -> int:
     zip_path = RELEASE / f"{NAME}.zip"
     if zip_path.exists():
         zip_path.unlink()
-    files = sorted(p for p in pkg.rglob("*") if p.is_file())
+    # 抓取帧是临时文件，别打进发行包（一次实测就几十 MB）。
+    shutil.rmtree(pkg / "work", ignore_errors=True)
+    # outputs / logs 里的东西是用户自己的数据，只在 zip 里留空目录。
+    skip_dirs = {pkg / "outputs", pkg / "logs"}
+    files = sorted(
+        p
+        for p in pkg.rglob("*")
+        if p.is_file() and not any(parent in skip_dirs for parent in p.parents)
+    )
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED, compresslevel=5) as zf:
         for path in files:
             zf.write(path, Path(NAME) / path.relative_to(pkg))

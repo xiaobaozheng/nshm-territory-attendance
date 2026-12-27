@@ -149,7 +149,7 @@ python work\build_release.py                    # 便携 Python 目录版（兜�
 | --- | --- | --- |
 | 安装版 | `release/领地战考勤_v1.0_安装包.exe`（106 MB） | Inno Setup，`PrivilegesRequired=lowest`，装到用户目录 |
 | 绿色版 | `release/领地战考勤_v1.0_便携版.zip`（141 MB） | onedir，解压即用 |
-| 兜底版 | `release/领地战考勤_v1.0.zip`（163 MB） | 便携 Python + 预装依赖 |
+| 兜底版 | `release/领地战考勤_v1.0.zip`（161 MB） | 便携 Python + 预装依赖 |
 
 打包要点：
 
