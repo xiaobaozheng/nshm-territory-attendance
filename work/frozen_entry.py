@@ -123,6 +123,14 @@ def self_test() -> int:
     except Exception as exc:  # noqa: BLE001
         ok = False
         lines.append(f"FAIL OCR 推理: {exc}")
+    try:
+        from nsh_tool import ocr_tables
+
+        lines.append(f"INFO OCR 引擎 = {ocr_tables.LAST_ENGINE}")
+        if ocr_tables.LAST_V6_ERROR:
+            lines.append(f"WARN PP-OCRv6 未启用，回退旧模型：{ocr_tables.LAST_V6_ERROR}")
+    except Exception as exc:  # noqa: BLE001
+        lines.append(f"WARN 引擎信息读取失败: {exc}")
     path = write_log("self-test.log", "\n".join(lines))
     print("\n".join(lines))
     print(path)
@@ -149,10 +157,42 @@ def _ocr_smoke() -> str:
     return f"OCR 推理 ok，识别 {len(tokens)} 段：{text[:40]!r}"
 
 
+def ocr_image(path: Path) -> int:
+    """诊断入口：对一张真实截图跑 OCR，输出引擎、耗时和识别结果。"""
+    import time
+
+    from nsh_tool import ocr_tables
+
+    started = time.perf_counter()
+    tokens = ocr_tables.run_ocr(path)
+    cost = time.perf_counter() - started
+    lines = [
+        f"图片: {path}",
+        f"引擎: {ocr_tables.LAST_ENGINE}",
+        f"耗时: {cost:.2f}s",
+        f"段数: {len(tokens)}",
+    ]
+    if ocr_tables.LAST_V6_ERROR:
+        lines.append(f"v6 失败原因: {ocr_tables.LAST_V6_ERROR}")
+    for token in tokens[:40]:
+        lines.append(f"{token.score:.3f}\t{token.text}")
+    text = "\n".join(lines)
+    target = write_log("ocr-image.log", text)
+    print(text)
+    print(target)
+    return 0
+
+
 def main() -> int:
     _redirect_streams()
     if "--self-test" in sys.argv:
         return self_test()
+    if "--ocr-image" in sys.argv:
+        index = sys.argv.index("--ocr-image")
+        if index + 1 >= len(sys.argv):
+            print("用法: --ocr-image <图片路径>")
+            return 2
+        return ocr_image(Path(sys.argv[index + 1]))
     if "--no-elevate" not in sys.argv and not _is_admin():
         if _elevate():
             return 0

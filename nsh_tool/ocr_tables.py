@@ -135,6 +135,9 @@ def _load_ocr_class():
 
 _ENGINE = None
 _V6_ENGINE = None
+# 诊断用：记录上一次识别实际用的是哪套引擎，以及 v6 为什么没跑成。
+LAST_ENGINE = "未开始"
+LAST_V6_ERROR = ""
 
 
 def get_ocr_engine():
@@ -167,6 +170,7 @@ def _source_label(path: Path) -> str:
 
 
 def run_ocr(image: Path, cache_dir: Path | None = None) -> list[OcrToken]:
+    global LAST_ENGINE, LAST_V6_ERROR
     image = image.resolve()
     cache = _cache_path(image, cache_dir)
     if cache and cache.exists():
@@ -200,7 +204,9 @@ def run_ocr(image: Path, cache_dir: Path | None = None) -> list[OcrToken]:
         if not tokens:
             raise RuntimeError("PP-OCRv6 未返回文字")
         used_v6 = True
-    except Exception:
+    except Exception as exc:
+        LAST_V6_ERROR = f"{type(exc).__name__}: {exc}"
+        LAST_ENGINE = "rapidocr_onnxruntime-v3"
         result, _ = get_ocr_engine()(str(image))
         for box, text, score in result or []:
             xs = [float(point[0]) for point in box]
@@ -215,6 +221,9 @@ def run_ocr(image: Path, cache_dir: Path | None = None) -> list[OcrToken]:
                     height=max(ys) - min(ys),
                 )
             )
+    if used_v6:
+        LAST_ENGINE = "rapidocr-v6"
+        LAST_V6_ERROR = ""
     if cache and used_v6:
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(
